@@ -160,7 +160,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
     </button>
   </form>
   <div class="hint" id="hint"></div>
-  <input type="file" id="fileInput" accept="image/*" capture="environment" hidden>
+  <input type="file" id="fileInput" accept="image/*" hidden>
 </div>
 
 <!-- Choix du type de photo -->
@@ -206,7 +206,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   <label>Photo</label>
   <div class="photo-row">
     <img id="eImg" alt="" hidden>
-    <button type="button" id="ePhoto">Prendre une photo</button>
+    <button type="button" id="ePhoto">Ajouter une photo</button>
     <button type="button" id="eNoPhoto" hidden>Retirer</button>
   </div>
   <div class="two">
@@ -553,7 +553,7 @@ async function showEditPhoto(){
   if (it !== editing) return;
   $("#eImg").hidden = !src; if (src) $("#eImg").src = src;
   $("#eNoPhoto").hidden = !src;
-  $("#ePhoto").textContent = src ? "Changer la photo" : "Prendre une photo";
+  $("#ePhoto").textContent = src ? "Changer la photo" : "Ajouter une photo";
 }
 $("#ePhoto").onclick = () => takePhoto("edit");
 $("#eNoPhoto").onclick = () => { if (!editing) return; photoDel(editing.id); editing.hasPhoto = false; save(); render(); showEditPhoto(); };
