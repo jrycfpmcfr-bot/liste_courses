@@ -1,11 +1,12 @@
 // Garde l'appli et le module de lecture des photos sur l'appareil : tout marche hors connexion.
-const CACHE = "courses-v2";
+const CACHE = "courses-v3";
 const CORE = ["./", "index.html", "manifest.webmanifest", "icon.svg"];
 const VENDOR = [
   "vendor/tesseract/tesseract.min.js",
   "vendor/tesseract/worker.min.js",
   "vendor/tesseract/tesseract-core-lstm.wasm.js",
-  "vendor/tesseract/fra.traineddata.gz"
+  "vendor/tesseract/fra.traineddata.gz",
+  "vendor/zxing/zxing.min.js"
 ];
 
 self.addEventListener("install", e => e.waitUntil(

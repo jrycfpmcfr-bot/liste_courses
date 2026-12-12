@@ -23,6 +23,7 @@
   }
 }
 *{box-sizing:border-box}
+[hidden]{display:none !important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   padding-bottom:calc(150px + env(safe-area-inset-bottom))}
@@ -112,6 +113,24 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .photo-row button{border:0;border-radius:10px;padding:8px 12px;background:var(--chip);cursor:pointer}
 #viewDlg{background:transparent;box-shadow:none;width:auto;max-width:calc(100vw - 32px)}
 #viewDlg img{display:block;max-width:100%;max-height:80dvh;border-radius:14px}
+/* souvent achetés */
+.freq{max-width:720px;margin:10px auto 0;padding:0 16px}
+.freq-head{display:flex;align-items:center;justify-content:space-between;border:0;background:none;width:100%;padding:4px;cursor:pointer;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.freq-chips{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 6px;scrollbar-width:none}
+.freq-chips::-webkit-scrollbar{display:none}
+.freq-chips button{flex-shrink:0;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 12px;cursor:pointer;font-size:.9rem;white-space:nowrap}
+.freq-chips button b{font-weight:600}
+.freq-chips button::before{content:"+ ";color:var(--accent);font-weight:700}
+/* suggestions pendant la frappe */
+.sugg{display:flex;gap:6px;overflow-x:auto;max-width:720px;margin:0 auto 8px;scrollbar-width:none}
+.sugg::-webkit-scrollbar{display:none}
+.sugg button{flex-shrink:0;border:1px solid var(--accent);background:var(--accent-soft);color:var(--text);border-radius:20px;padding:5px 12px;cursor:pointer;font-size:.9rem;white-space:nowrap}
+.sugg .sb{color:var(--muted);font-size:.8rem}
+/* scanner */
+.scan-wrap{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.scan-wrap video{width:100%;height:100%;object-fit:cover;display:block}
+.scan-frame{position:absolute;left:12%;right:12%;top:32%;bottom:32%;border:3px solid #fff;border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.scan-line{position:absolute;left:12%;right:12%;top:50%;height:2px;background:#e8473b;opacity:.85}
 </style>
 </head>
 <body>
@@ -140,6 +159,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   </div>
 </header>
 
+<section class="freq" id="freq" hidden></section>
 <main id="main"></main>
 
 <div class="composer">
@@ -147,6 +167,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
     <select id="newStore" aria-label="Magasin des nouveaux articles"></select>
     <select id="newWho" aria-label="Personne qui s'en occupe"></select>
   </div>
+  <div class="sugg" id="sugg" hidden></div>
   <form class="row" id="addForm">
     <input type="text" id="addInput" placeholder="Ex : 2 baguettes, lait marque Lactel" autocomplete="off" enterkeyhint="done">
     <button type="button" class="btn" id="micBtn" title="Dicter" aria-label="Dicter">
@@ -175,8 +196,23 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
       <span><b>Une liste écrite</b><span class="small">Chaque ligne lue devient un article.</span></span>
     </button>
+    <button id="camScan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>
+      <span><b>Un code-barres</b><span class="small">Le nom, la marque et la photo du produit sont retrouvés automatiquement.</span></span>
+    </button>
   </div>
   <div class="actions"><button id="camCancel">Annuler</button></div>
+</div></dialog>
+
+<!-- Scanner de code-barres -->
+<dialog id="scanDlg"><div class="dlg">
+  <h3>Scanner un code-barres</h3>
+  <div class="scan-wrap"><video id="scanVideo" playsinline muted></video><div class="scan-frame"></div><div class="scan-line"></div></div>
+  <div id="scanStatus" class="small" style="margin-top:8px">Vise le code-barres de l'emballage.</div>
+  <div class="actions">
+    <button id="scanPhoto">Choisir une photo</button>
+    <button id="scanCancel">Annuler</button>
+  </div>
 </div></dialog>
 
 <!-- Nouveau produit (photo) -->
@@ -237,6 +273,9 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   <form class="addrow" id="whoForm"><input type="text" id="whoInput" placeholder="Ajouter une personne"><button>Ajouter</button></form>
   <label>Marques retenues</label>
   <div class="chips" id="brandChips"></div>
+  <label>Articles fréquents</label>
+  <div class="chips" id="histChips"></div>
+  <div class="addrow"><button type="button" id="histClear" style="background:none;color:var(--danger);border:1px solid var(--line)">Tout oublier</button></div>
   <p class="small">Dites ou écrivez « chez Lidl », « pour Paul » ou « marque Lactel ». Ex : « du lait marque Lactel et du pain chez Lidl pour Paul ». La marque choisie pour un produit est retenue pour la prochaine fois.</p>
   <div class="actions"><button class="primary" id="setClose">Fermer</button></div>
 </div></dialog>
@@ -270,6 +309,7 @@ function load(){
       const st = Object.assign(defaults(), s);
       if (!st.brands || typeof st.brands !== "object") st.brands = {};
       st.items.forEach(i => { if (i.brand === undefined) i.brand = ""; });
+      for (const k of ["history", "barcodes"]) if (!st[k] || typeof st[k] !== "object") st[k] = {};
       return st;
     }
   }catch(e){}
@@ -281,6 +321,9 @@ function defaults(){
     stores: ["Supermarché","Boulangerie","Marché","Pharmacie"],
     people: ["Moi"],
     brands: {},            // nom normalisé -> { n: nom affiché, b: marque }
+    history: {},           // nom normalisé -> { n, brand, store, who, qty, count, last, photo }
+    barcodes: {},          // code-barres -> { n, brand, qty }
+    freqOpen: true,
     group: "store", hideDone: false, filterWho: "*", filterStore: "*",
     newStore: "", newWho: ""
   };
@@ -403,22 +446,62 @@ function rememberBrand(name, brand){
   else delete state.brands[k];
 }
 
+/* ---------- articles fréquents ---------- */
+function noteHistory(it, count){
+  const k = norm(it.name);
+  const h = state.history[k] ||= { n: it.name, count: 0 };
+  Object.assign(h, { n: it.name, brand: it.brand || "", store: it.store || "", who: it.who || "", qty: it.qty || "", last: Date.now() });
+  if (count) h.count++;
+}
+// garde une copie de la photo pour pouvoir la remettre quand l'article revient
+function keepHistPhoto(name, dataURL){
+  const k = norm(name);
+  if (!state.history[k]) return;
+  state.history[k].photo = true;
+  photoPut("h:" + k, dataURL).catch(() => {});
+}
+function forgetHistory(k){
+  if (state.history[k] && state.history[k].photo) photoDel("h:" + k);
+  delete state.history[k];
+}
+function frequent(){
+  const todo = new Set(state.items.filter(i => !i.done).map(i => norm(i.name)));
+  return Object.entries(state.history)
+    .filter(([k]) => !todo.has(k))
+    .sort((a, b) => b[1].count - a[1].count || b[1].last - a[1].last)
+    .slice(0, 12);
+}
+async function addFromHistory(k){
+  const h = state.history[k]; if (!h) return;
+  const r = addParsed([{ name: h.n, qty: h.qty, brand: h.brand, store: h.store || state.newStore, who: h.who || state.newWho }]);
+  const it = r.touched[0];
+  if (it && h.photo && !it.hasPhoto){
+    const src = await photoGet("h:" + k);
+    if (src){ await photoPut(it.id, src).catch(() => {}); it.hasPhoto = true; save(); render(); }
+  }
+  hint(`${h.n} remis dans la liste`);
+}
+
 /* Ajoute les articles analysés. Renvoie { added, touched } */
 function addParsed(list, extra){
   let added = 0; const touched = [];
   for (const p of list){
-    const k = norm(p.name);
+    const k = norm(p.name), h = state.history[k];
     if (p.brand) rememberBrand(p.name, p.brand);
     const brand = p.brand || (state.brands[k] && state.brands[k].b) || "";
     const dup = state.items.find(i => !i.done && norm(i.name) === k);
     if (dup){
       if (p.qty) dup.qty = p.qty; if (p.store) dup.store = p.store; if (p.who) dup.who = p.who;
       if (p.brand || !dup.brand) dup.brand = brand;
+      noteHistory(dup, false);
       touched.push(dup); continue;
     }
-    const it = { id: uid(), name: p.name, qty: p.qty, brand, store: p.store || "", who: p.who || "", note: "", done: false, t: Date.now() };
+    // magasin et personne habituels quand rien n'est précisé
+    const store = p.store || (h && h.store) || "", who = p.who || (h && h.who) || "";
+    const it = { id: uid(), name: p.name, qty: p.qty, brand, store, who, note: "", done: false, t: Date.now() };
     Object.assign(it, extra || {});
     state.items.push(it); touched.push(it);
+    noteHistory(it, true);
     added++;
   }
   save(); render();
@@ -441,8 +524,20 @@ function renderSelects(){
   if (state.filterWho === "*") $("#filterWho").value = "*";
   if (state.filterStore === "*") $("#filterStore").value = "*";
 }
+function renderFreq(){
+  const f = frequent(), box = $("#freq");
+  box.hidden = !f.length;
+  if (!f.length) return;
+  box.innerHTML = `<button class="freq-head" id="freqToggle" aria-expanded="${state.freqOpen}"><span>Souvent achetés</span><span>${state.freqOpen ? "▾" : "▸"}</span></button>` +
+    (state.freqOpen ? `<div class="freq-chips">${f.map(([k, h]) => `<button data-k="${esc(k)}">${esc(h.n)}${h.brand ? ` <b>${esc(h.brand)}</b>` : ""}</button>`).join("")}</div>` : "");
+}
+$("#freq").addEventListener("click", e => {
+  if (e.target.closest("#freqToggle")){ state.freqOpen = !state.freqOpen; save(); renderFreq(); return; }
+  const b = e.target.closest("button[data-k]"); if (b) addFromHistory(b.dataset.k);
+});
 function render(){
   renderSelects();
+  renderFreq();
   document.querySelectorAll("#groupSeg button").forEach(b => b.classList.toggle("on", b.dataset.g === state.group));
   $("#hideDone").classList.toggle("on", state.hideDone);
 
@@ -510,7 +605,11 @@ $("#main").addEventListener("click", e => {
   }
   const row = e.target.closest(".item"); if (!row) return;
   const it = state.items.find(i => i.id === row.dataset.id); if (!it) return;
-  if (e.target.classList.contains("check")){ it.done = e.target.checked; save(); render(); if (navigator.vibrate) navigator.vibrate(15); }
+  if (e.target.classList.contains("check")){
+    it.done = e.target.checked;
+    if (it.done) noteHistory(it, false);
+    save(); render(); if (navigator.vibrate) navigator.vibrate(15);
+  }
   else if (e.target.classList.contains("thumb")){ if (e.target.src){ $("#viewImg").src = e.target.src; $("#viewDlg").showModal(); } }
   else if (e.target.closest(".body")) openEdit(it);
 });
@@ -532,6 +631,30 @@ $("#addForm").addEventListener("submit", e => {
   $("#addInput").value = "";
   hint(r.added ? `${plural(r.added, "article")} ajouté${r.added > 1 ? "s" : ""}` : "Déjà dans la liste : mis à jour");
 });
+
+/* ---------- suggestions pendant la frappe ---------- */
+const FRAG = /^(.*(?:[,;]|\s(?:et|puis)\s))?\s*(.*)$/i;
+function showSugg(){
+  const v = $("#addInput").value, m = v.match(FRAG), frag = norm(m[2] || "");
+  const box = $("#sugg");
+  if (frag.length < 1){ box.hidden = true; return; }
+  const todo = new Set(state.items.filter(i => !i.done).map(i => norm(i.name)));
+  const hits = Object.entries(state.history)
+    .filter(([k]) => k !== frag && !todo.has(k) && (k.startsWith(frag) || k.includes(" " + frag)))
+    .sort((a, b) => b[1].count - a[1].count || b[1].last - a[1].last)
+    .slice(0, 6);
+  box.hidden = !hits.length;
+  box.innerHTML = hits.map(([k, h]) => `<button type="button" data-k="${esc(k)}">${esc(h.n)}${h.brand ? ` <span class="sb">${esc(h.brand)}</span>` : ""}</button>`).join("");
+}
+$("#addInput").addEventListener("input", showSugg);
+$("#sugg").addEventListener("pointerdown", e => e.preventDefault()); // garde le clavier ouvert
+$("#sugg").addEventListener("click", e => {
+  const b = e.target.closest("button[data-k]"); if (!b) return;
+  const h = state.history[b.dataset.k], inp = $("#addInput"), m = inp.value.match(FRAG);
+  inp.value = (m[1] || "") + (m[1] && !/\s$/.test(m[1]) ? " " : "") + h.n;
+  $("#sugg").hidden = true; inp.focus();
+});
+$("#addForm").addEventListener("submit", () => { $("#sugg").hidden = true; });
 
 /* ---------- connexion ---------- */
 function updateOnline(){ $("#offline").hidden = navigator.onLine; }
@@ -564,6 +687,13 @@ $("#editDlg").addEventListener("close", () => {
     rememberBrand(editing.name, editing.brand);
     editing.qty = $("#eQty").value.trim(); editing.note = $("#eNote").value.trim();
     editing.store = $("#eStore").value; editing.who = $("#eWho").value;
+    if (editing.barcode && !/^Produit \d+$/.test(editing.name)){
+      // nom écrit à la main pour un code-barres : retenu pour la prochaine fois
+      state.barcodes[editing.barcode] = { n: editing.name, brand: editing.brand, qty: editing.qty };
+      editing.pending = false;
+      if (/^(à identifier|produit inconnu)/.test(editing.note)) editing.note = "";
+    }
+    noteHistory(editing, false);
     save(); render();
   }
   editing = null;
@@ -580,7 +710,14 @@ function renderChips(){
   $("#whoChips").innerHTML = state.people.map(x => chip(esc(x),"people",x)).join("") || `<span class="small">Aucune</span>`;
   const br = Object.entries(state.brands).sort((a,b) => a[1].n.localeCompare(b[1].n, "fr"));
   $("#brandChips").innerHTML = br.map(([k, x]) => chip(`${esc(x.n)} → <b>${esc(x.b)}</b>`, "brands", k)).join("") || `<span class="small">Aucune pour l'instant</span>`;
+  const hi = Object.entries(state.history).sort((a,b) => b[1].count - a[1].count || a[1].n.localeCompare(b[1].n, "fr"));
+  $("#histChips").innerHTML = hi.map(([k, h]) => chip(`${esc(h.n)} <span class="small">×${h.count}</span>`, "history", k)).join("") || `<span class="small">Aucun pour l'instant</span>`;
+  $("#histClear").hidden = !hi.length;
 }
+$("#histClear").onclick = () => {
+  if (!confirm("Oublier tous les articles fréquents ?")) return;
+  Object.keys(state.history).forEach(forgetHistory); save(); renderChips();
+};
 $("#settingsBtn").onclick = () => { renderChips(); $("#setDlg").showModal(); };
 $("#setClose").onclick = () => $("#setDlg").close();
 $("#setDlg").addEventListener("close", render);
@@ -588,6 +725,7 @@ $("#setDlg").addEventListener("click", e => {
   const b = e.target.closest("button[data-kind]"); if (!b) return;
   const kind = b.dataset.kind, v = b.dataset.v;
   if (kind === "brands"){ delete state.brands[v]; save(); renderChips(); return; }
+  if (kind === "history"){ forgetHistory(v); save(); renderChips(); return; }
   state[kind] = state[kind].filter(x => x !== v);
   const field = kind === "stores" ? "store" : "who";
   state.items.forEach(i => { if (i[field] === v) i[field] = ""; });
@@ -699,27 +837,187 @@ $("#camBtn").onclick = () => $("#camDlg").showModal();
 $("#camCancel").onclick = () => $("#camDlg").close();
 $("#camProduct").onclick = () => { $("#camDlg").close(); takePhoto("product"); };
 $("#camList").onclick = () => { $("#camDlg").close(); takePhoto("list"); };
+$("#camScan").onclick = () => { $("#camDlg").close(); startScan(); };
 $("#fileInput").onchange = async e => {
   const file = e.target.files[0]; if (!file) return;
   if (photoMode === "list") return readList(file);
   if (photoMode === "product") return newProduct(file);
+  if (photoMode === "barcode") return scanFile(file);
   if (photoMode === "edit" && editing){
     try{
-      const it = editing, img = await loadImg(file);
-      await photoPut(it.id, thumbnail(img)); URL.revokeObjectURL(img.src);
-      it.hasPhoto = true; save(); render(); showEditPhoto();
+      const it = editing, img = await loadImg(file), src = thumbnail(img);
+      await photoPut(it.id, src); URL.revokeObjectURL(img.src);
+      it.hasPhoto = true; keepHistPhoto(it.name, src); save(); render(); showEditPhoto();
     }catch(err){ hint("Photo non enregistrée : " + err.message, 5000); }
   }
 };
 
+/* ---------- code-barres (ZXing en local : la lecture marche hors connexion) ---------- */
+let zxLoading = null, scanReader = null, scanStream = null;
+function loadZxing(){
+  if (window.ZXing) return Promise.resolve();
+  return zxLoading ||= new Promise((ok, ko) => {
+    const s = document.createElement("script");
+    s.src = "vendor/zxing/zxing.min.js";
+    s.onload = ok; s.onerror = () => { zxLoading = null; ko(new Error("module code-barres introuvable")); };
+    document.head.appendChild(s);
+  });
+}
+function newReader(){
+  const hints = new Map(), F = ZXing.BarcodeFormat;
+  hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E]);
+  hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+  return new ZXing.BrowserMultiFormatReader(hints, 300);
+}
+async function startScan(){
+  $("#scanStatus").textContent = "Démarrage de la caméra…";
+  $("#scanDlg").showModal();
+  try{
+    await loadZxing();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("caméra indisponible");
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    if (!$("#scanDlg").open){ stopScan(); return; }
+    // la vidéo doit tourner (taille connue) avant de lancer la lecture, sinon ZXing lit une image vide
+    const v = $("#scanVideo");
+    v.srcObject = scanStream;
+    await v.play().catch(() => {});
+    for (let t = 0; !v.videoWidth && t < 50; t++) await new Promise(r => setTimeout(r, 100));
+    if (!scanStream) return;
+    // Boucle de lecture : on copie l'image de la caméra (réduite à 1000 px) puis on la décode.
+    const reader = scanReader = newReader();
+    const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true });
+    const tick = () => {
+      if (scanReader !== reader) return; // arrêté
+      const k = Math.min(1, 1000 / Math.max(v.videoWidth, v.videoHeight));
+      c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+      g.drawImage(v, 0, 0, c.width, c.height);
+      let res = null;
+      try{ res = reader.decodeBitmap(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c)))); }catch(e){}
+      if (!res){ setTimeout(tick, 200); return; }
+      const code = res.getText();
+      stopScan(); $("#scanDlg").close();
+      if (navigator.vibrate) navigator.vibrate(60);
+      onBarcode(code);
+    };
+    tick();
+    $("#scanStatus").textContent = "Vise le code-barres de l'emballage, bien à plat et éclairé.";
+  }catch(err){
+    stopScan();
+    $("#scanStatus").textContent = "Caméra indisponible (" + err.message + "). Touche « Choisir une photo » pour lire le code-barres sur une photo.";
+  }
+}
+function stopScan(){
+  if (scanReader){ try{ scanReader.reset(); }catch(e){} scanReader = null; }
+  if (scanStream){ scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  $("#scanVideo").srcObject = null;
+}
+$("#scanDlg").addEventListener("close", stopScan);
+$("#scanCancel").onclick = () => $("#scanDlg").close();
+$("#scanPhoto").onclick = () => { $("#scanDlg").close(); takePhoto("barcode"); };
+async function scanFile(file){
+  const url = URL.createObjectURL(file);
+  try{
+    await loadZxing();
+    const res = await newReader().decodeFromImageUrl(url);
+    onBarcode(res.getText());
+  }catch(err){
+    hint("Aucun code-barres lu sur cette photo. Essaie plus près, bien net et à plat.", 6000);
+  }finally{ URL.revokeObjectURL(url); }
+}
+
+// Recherche du produit : mémoire locale, sinon Open Food Facts (gratuit, sans compte)
+async function lookupBarcode(code){
+  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name_fr,product_name,generic_name_fr,brands,quantity,image_front_small_url,image_front_url`,
+    { signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined });
+  if (!r.ok && r.status !== 404) throw new Error("service indisponible");
+  const j = await r.json();
+  if (!j || j.status !== 1 || !j.product) return null; // produit inconnu
+  const p = j.product;
+  return {
+    n: cap((p.product_name_fr || p.product_name || p.generic_name_fr || "").trim()),
+    brand: p.brands ? brandCase(p.brands.split(",")[0]) : "",
+    qty: (p.quantity || "").trim(),
+    img: p.image_front_small_url || p.image_front_url || ""
+  };
+}
+async function imageToThumb(url){
+  try{
+    const r = await fetch(url); if (!r.ok) return null;
+    const img = await loadImg(await r.blob());
+    const t = thumbnail(img); URL.revokeObjectURL(img.src); return t;
+  }catch(e){ return null; }
+}
+async function onBarcode(code){
+  const known = state.barcodes[code];
+  if (known){
+    const photo = await photoGet("b:" + code);
+    return openProduct({ name: known.n, brand: known.brand, qty: known.qty, photo, code, status: `Code ${code} : produit déjà connu.` });
+  }
+  if (!navigator.onLine) return addPending(code);
+  hint(`Code ${code} : recherche du produit…`, 0);
+  let info;
+  try{ info = await lookupBarcode(code); }
+  catch(err){ hint(""); return addPending(code); }
+  hint("");
+  if (!info || !info.n){
+    return openProduct({ code, brand: info ? info.brand : "", status: `Code ${code} : produit inconnu. Écris son nom, il sera retenu pour ce code.` });
+  }
+  const photo = info.img ? await imageToThumb(info.img) : null;
+  openProduct({ name: info.n, brand: info.brand, qty: "", photo, code, status: `Code ${code} trouvé${info.qty ? " (" + info.qty + ")" : ""}. Vérifie et ajoute.` });
+}
+// Sans réseau : l'article est ajouté tout de suite et complété au retour de la connexion
+function addPending(code){
+  addParsed([{ name: `Produit ${code}`, qty: "", brand: "", store: state.newStore, who: state.newWho }], { barcode: code, pending: true, note: "à identifier" });
+  hint(`Code ${code} ajouté : le nom sera complété dès que le réseau revient.`, 6000);
+}
+let resolving = false;
+async function resolvePending(){
+  if (resolving || !navigator.onLine) return;
+  const todo = state.items.filter(i => i.pending && i.barcode);
+  if (!todo.length) return;
+  resolving = true;
+  try{
+    for (const it of todo){
+      let info;
+      try{ info = await lookupBarcode(it.barcode); }catch(e){ break; } // toujours pas de réseau : on réessaiera
+      it.pending = false;
+      if (info && info.n){
+        it.name = info.n; it.note = "";
+        if (info.brand && !it.brand){ it.brand = info.brand; rememberBrand(it.name, it.brand); }
+        state.barcodes[it.barcode] = { n: it.name, brand: it.brand, qty: "" };
+        const photo = info.img ? await imageToThumb(info.img) : null;
+        if (photo && !it.hasPhoto){ await photoPut(it.id, photo).catch(() => {}); await photoPut("b:" + it.barcode, photo).catch(() => {}); it.hasPhoto = true; }
+        noteHistory(it, false);
+      } else {
+        it.note = "produit inconnu : touche pour écrire son nom";
+      }
+    }
+    save(); render();
+  } finally { resolving = false; }
+}
+addEventListener("online", resolvePending);
+
 /* --- photo d'un produit --- */
-let prodPhoto = null, prodField = "pName";
+let prodPhoto = null, prodField = "pName", prodCode = null;
+// fenêtre « Nouveau produit » pré-remplie (code-barres)
+function openProduct({ name = "", brand = "", qty = "", photo = null, code = null, status = "" }){
+  prodPhoto = photo; prodCode = code;
+  $("#pImg").hidden = !photo; if (photo) $("#pImg").src = photo;
+  $("#pName").value = name;
+  $("#pBrand").value = brand || (name && state.brands[norm(name)] ? state.brands[norm(name)].b : "");
+  $("#pQty").value = qty; $("#pPicks").innerHTML = ""; prodField = "pName";
+  options($("#pStore"), state.stores, "Aucun", (state.history[norm(name)] || {}).store || state.newStore);
+  options($("#pWho"), state.people, "Personne", (state.history[norm(name)] || {}).who || state.newWho);
+  $("#pStatus").textContent = status;
+  $("#prodDlg").showModal();
+  if (!name) $("#pName").focus();
+}
 ["pName","pBrand"].forEach(id => $("#" + id).addEventListener("focus", () => prodField = id));
 async function newProduct(file){
   let img;
   try{ img = await loadImg(file); }catch(err){ hint(err.message); return; }
-  prodPhoto = thumbnail(img);
-  $("#pImg").src = prodPhoto;
+  prodPhoto = thumbnail(img); prodCode = null;
+  $("#pImg").hidden = false; $("#pImg").src = prodPhoto;
   $("#pName").value = ""; $("#pBrand").value = ""; $("#pQty").value = ""; $("#pPicks").innerHTML = ""; prodField = "pName";
   options($("#pStore"), state.stores, "Aucun", state.newStore);
   options($("#pWho"), state.people, "Personne", state.newWho);
@@ -774,16 +1072,22 @@ $("#pPicks").addEventListener("click", e => {
   if (prodField === "pName"){ prodField = "pBrand"; const mem = state.brands[norm(t)]; if (mem && !$("#pBrand").value) $("#pBrand").value = mem.b; }
 });
 $("#prodDlg").addEventListener("close", async () => {
-  if ($("#prodDlg").returnValue !== "ok" || !prodPhoto) { prodPhoto = null; return; }
+  const photo = prodPhoto, code = prodCode; prodPhoto = null; prodCode = null;
+  if ($("#prodDlg").returnValue !== "ok") return;
   const p = parseOne($("#pName").value.trim(), $("#pStore").value, $("#pWho").value);
   if ($("#pQty").value.trim()) p.qty = $("#pQty").value.trim();
   if ($("#pBrand").value.trim()) p.brand = brandCase($("#pBrand").value);
-  const photo = prodPhoto; prodPhoto = null;
   if (!p.name) return;
-  const r = addParsed([p], { hasPhoto: true });
-  const it = r.touched[0];
-  if (it){ await photoPut(it.id, photo).catch(() => {}); it.hasPhoto = true; save(); render(); }
-  hint(r.added ? `📷 ${it.name} ajouté avec sa photo` : `📷 Photo ajoutée à ${it.name}`);
+  const r = addParsed([p], code ? { barcode: code } : undefined);
+  const it = r.touched[0]; if (!it) return;
+  if (code){
+    // retenu pour la prochaine fois, même hors connexion
+    state.barcodes[code] = { n: it.name, brand: it.brand, qty: p.qty || "" };
+    if (photo) photoPut("b:" + code, photo).catch(() => {});
+  }
+  if (photo){ await photoPut(it.id, photo).catch(() => {}); it.hasPhoto = true; keepHistPhoto(it.name, photo); }
+  save(); render();
+  hint(r.added ? `${it.name} ajouté${photo ? " avec sa photo" : ""}` : `${it.name} mis à jour`);
 });
 
 /* --- photo d'une liste écrite --- */
@@ -837,6 +1141,7 @@ $("#shareBtn").onclick = async () => {
 };
 
 render();
+resolvePending();
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
